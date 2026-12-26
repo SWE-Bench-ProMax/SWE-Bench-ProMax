@@ -4,6 +4,7 @@
 
 ### A Continuously Updated Benchmark for Large-Scale Multilingual Code Refactoring
 
+**[🏆 Leaderboard](https://swe-bench-promax.github.io/)** ·
 **[📄 Paper](https://arxiv.org/abs/2608.09802)** ·
 **[📊 Dataset](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax)** ·
 **[⚙️ Evaluation](#️-evaluation)** ·
@@ -11,202 +12,115 @@
 
 <br>
 
+<a href="https://swe-bench-promax.github.io/"><img src="https://img.shields.io/badge/🏆%20Leaderboard-Live-2ea44f?style=for-the-badge" alt="Leaderboard"></a>
 <a href="https://arxiv.org/abs/2608.09802"><img src="https://img.shields.io/badge/arXiv-2608.09802-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv"></a>
 <a href="https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax"><img src="https://img.shields.io/badge/🤗%20Dataset-SWE--Bench--ProMax-ffcc4d?style=for-the-badge" alt="Hugging Face Dataset"></a>
 <img src="https://img.shields.io/badge/COLM-2026-4b44ce?style=for-the-badge" alt="COLM 2026">
-<img src="https://img.shields.io/badge/Languages-7-2ea44f?style=for-the-badge" alt="Languages">
-<img src="https://img.shields.io/badge/License-Research-lightgrey?style=for-the-badge" alt="License">
+<img src="https://img.shields.io/badge/Languages-7-0ea5e9?style=for-the-badge" alt="Languages">
 
 </div>
 
 ---
 
-**SWE-Bench-ProMax** is a multi-language benchmark for large-scale, cross-file code refactoring, accepted to **COLM 2026**. All task instances are collected from real-world GitHub issues created **after 2025**, substantially reducing the risk of training-data contamination for contemporary language models. Each instance provides a task description, repository metadata, a reference patch, an evaluation test patch, and container-oriented metadata for reproducible, patch-based evaluation.
+**SWE-Bench-ProMax** is a multilingual benchmark for large-scale, cross-file code refactoring accepted to **COLM 2026**. Built from real-world GitHub issues created **after 2025 (V1)** and **after 2026 (V2)**, it minimizes contamination and evaluates agents inside isolated Docker environments (`--network none`).
 
-We are actively maintaining this benchmark. **V2 is now available** — a new set of 80 tasks collected from issues created **after 2026**, every one of them rigorously reviewed by hand and modifying at least 10 files (averaging 38.9 files and 2,536 changed lines per task, vs. 12.4 files and 516 lines in V1). V1 remains available and fully supported, and we will keep refreshing the benchmark over time to keep it contamination-resistant and up to date.
+**V2 (v2.0.1)** contains 80 manually reviewed tasks from post-2026 issues, each modifying at least 10 files (averaging 38.9 files and 2,536 changed lines, vs. 12.4 files and 516 lines in V1). V1 remains fully supported.
 
 ## 📈 V2 Results
 
 <p align="center">
-  <img src="assets/promax_v2_pass_rate.png" alt="Pass rate by model and language on SWE-Bench-ProMax v2" width="100%">
+  <img src="assets/promax_v2_pareto_cost.png" alt="SWE-Bench-ProMax V2 (v2.0.1) Cost vs. Score Pareto Frontier" width="100%">
 </p>
+
+Explore interactive rankings, per-language breakdowns, and all **2,160 evaluation trajectories** (available for download and analysis) on the **[Leaderboard](https://swe-bench-promax.github.io/)**.
 
 > [!NOTE]
 > **On prompt design:** Every V2 task is manually reviewed to stay close to realistic refactoring requests. We intentionally omit symbols and names that already exist in `base_commit` or follow repository conventions, since spelling out every inferable interface turns prompts into artificial checklists rather than real usage (see [Lies, Damned Lies, and AI Benchmarks](https://hamel.dev/blog/posts/benchmarks/)). In our evaluations, frontier models routinely infer these codebase-grounded names directly from the repository. We also greatly appreciate the community's thoughtful discussions and feedback, which help us keep refining the tasks over time.
 
-## 📰 News & Timeline
+## 📰 News
 
-- **[Ongoing]** 🚧 More tasks and continuous updates are planned. **If you are interested in collaborating, we would love to hear from you** — feel free to reach out via [email](mailto:yuling.shi@sjtu.edu.cn) or open an issue.
-- **[2026-12]** 🎉 **V2 is out!** 80 new tasks from post-2026 issues, every task rigorously reviewed. **Try it and tell us what you find** — we would love your feedback.
-- **[2026-07]** 🎉 SWE-Bench-ProMax is accepted to **COLM 2026**.
-- **[2026-04]** ✅ Benchmark construction completed.
+- **[2026-12]** 🚀 **V2.0.1 & Leaderboard:** Thank you to the community for the thoughtful feedback! After careful review, we refined a few task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)**, and released full multi-model trajectories for open download and analysis.
+- **[2026-12]** 🎉 **V2 released:** 80 post-2026 large-scale refactoring tasks across 7 languages.
+- **[2026-07]** 🎉 Accepted to **COLM 2026**.
+- **[Ongoing]** 🚧 Continuously updated for contamination resistance. Collaborations and feedback are welcome via [email](mailto:yuling.shi@sjtu.edu.cn) or GitHub issues.
 
-## 📦 Repository Contents
+## 📊 Dataset Overview
 
-- `data/swe-bench-promax.json`, `data/eval.json`: **V1** instances and evaluation scripts (keyed by `instance_id`).
-- `data/v2/swe-bench-promax.json`, `data/v2/eval.json`: **V2** instances and evaluation scripts, same format.
-- `src/evaluation/test_run.py`: Docker-based evaluation runner for model patches.
-- `src/inference/run_mini_swe_agent.py`: runs [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) on the instances and writes `preds.json` for the evaluator.
-- `src/pipeline/`: data collection utilities used to build the benchmark.
+| Split | Instances | Issues Created | Data Files |
+| --- | ---: | --- | --- |
+| **V1** | 170 | after 2025 | `data/swe-bench-promax.json`, `data/eval.json` |
+| **V2 (v2.0.1)** | 80 | after 2026 | `data/v2/swe-bench-promax.json`, `data/v2/eval.json` |
 
-## 📊 Dataset Summary
+| Language | C | C++ | Go | Java | Python | Rust | TypeScript | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **V1** | 20 | 22 | 23 | 26 | 29 | 22 | 28 | **170** |
+| **V2** | 10 | 7 | 10 | 9 | 14 | 9 | 21 | **80** |
 
-| | V1 | V2 |
-| --- | ---: | ---: |
-| Instances | 170 | 80 |
-| Issues created | after 2025 | after 2026 |
-| Instances file | `data/swe-bench-promax.json` | `data/v2/swe-bench-promax.json` |
-| Evaluation file | `data/eval.json` | `data/v2/eval.json` |
-
-Both cover the same seven languages: C, C++, Go, Java, Python, Rust, TypeScript.
-
-## 🌐 Language Coverage
-
-| Language | V1 | V2 |
-| --- | ---: | ---: |
-| C | 20 | 10 |
-| C++ | 22 | 7 |
-| Go | 23 | 10 |
-| Java | 26 | 9 |
-| Python | 29 | 14 |
-| Rust | 22 | 9 |
-| TypeScript | 28 | 21 |
+**Repository layout:** `data/` (V1 & V2 instances and eval scripts), `src/inference/run_mini_swe_agent.py` ([mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) runner), `src/evaluation/test_run.py` (Docker evaluator), and `src/pipeline/` (data collection utilities).
 
 ## 🚀 Quick Start
 
-Load the benchmark records from the local JSON file:
-
 ```python
 import json
 
-with open("data/swe-bench-promax.json", encoding="utf-8") as f:
+# Use data/swe-bench-promax.json and data/eval.json for V1
+with open("data/v2/swe-bench-promax.json", encoding="utf-8") as f:
     dataset = json.load(f)
+with open("data/v2/eval.json", encoding="utf-8") as f:
+    eval_scripts = json.load(f)
 
-print(len(dataset))
-print(dataset[0]["instance_id"])
+sample = dataset[0]
+print(len(dataset), sample["instance_id"], len(eval_scripts[sample["instance_id"]]["eval_script"]))
 ```
-
-Load the evaluation metadata:
-
-```python
-import json
-
-with open("data/eval.json", encoding="utf-8") as f:
-    eval_metadata = json.load(f)
-
-first_instance_id = next(iter(eval_metadata))
-print(first_instance_id)
-print(eval_metadata[first_instance_id]["eval_script"])
-```
-
-For V2, read `data/v2/swe-bench-promax.json` and `data/v2/eval.json` instead — the format is identical.
 
 ## 🤖 Running an Agent
 
-`src/inference/run_mini_swe_agent.py` runs [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) on the benchmark and writes a `preds.json` the evaluator reads directly. The agent runs on the host and executes its commands in the task container with `docker exec`. The container has **no network** (`--network none`), so the agent cannot download the upstream fix; only the model calls leave the host. The task container is capped at 12 GB memory and 4 CPUs, the same as during evaluation.
-
-For each instance the script starts the task image, gives the agent the issue text (with one line saying the repository is at `/testbed` and existing tests should not be modified), runs mini-swe-agent's default `mini` config with a two-hour wall-clock limit, then saves everything the agent changed relative to the base commit (`git diff --binary`, new files included) as the instance's `model_patch`.
+`src/inference/run_mini_swe_agent.py` runs `mini-swe-agent==2.4.6` against each task container (`--network none`, 12 GB RAM, 4 CPUs, 2-hour wall-clock limit) and exports `preds.json` (`git diff --binary` relative to `base_commit`):
 
 ```bash
 pip install mini-swe-agent==2.4.6
-export OPENAI_API_KEY=...                        # any litellm-supported provider works
-export OPENAI_BASE_URL=https://your-endpoint/v1  # for OpenAI-compatible endpoints
+export OPENAI_API_KEY=...                        # any litellm-supported provider
+export OPENAI_BASE_URL=https://your-endpoint/v1  # optional for OpenAI-compatible endpoints
 
 python src/inference/run_mini_swe_agent.py \
+  --dataset data/v2/swe-bench-promax.json \
   --model openai/your-model \
   --workers 4 \
   --output runs/my_model
+```
 
+Use `--instance-ids ids.txt` for subsets, and `--time-limit`, `--step-limit`, or `--cost-limit` to adjust budgets. Completed instances are automatically skipped on rerun.
+
+## ⚙️ Evaluation
+
+Only Python 3 (stdlib) and Docker are required. Every task image bundles its dependency caches so evaluation runs offline with `--network none`:
+
+```bash
 python src/evaluation/test_run.py \
   --pred runs/my_model/preds.json \
-  --golden ./data/swe-bench-promax.json \
-  --eval ./data/eval.json \
+  --golden data/v2/swe-bench-promax.json \
+  --eval data/v2/eval.json \
   --output runs/my_model/pass_rate.json \
   --workers 4
 ```
 
-Use `--instance-ids ids.txt` (one id per line) to run a subset, and `--time-limit`, `--step-limit`, `--cost-limit` to change the limits. Each instance's trajectory and run summary are saved under `runs/my_model/<instance_id>/`; finished instances are skipped when the command is rerun.
+Point `--golden` and `--eval` to `data/swe-bench-promax.json` and `data/eval.json` for V1. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
 
-## ⚙️ Evaluation
+## 🗂️ Data Schema
 
-The evaluation runner compares model patches against the reference patches and writes a pass-rate report. It expects Docker to be available because each instance is evaluated inside its task container.
-
-Prepare a predictions file such as `preds.json`:
-
-```json
-[
-  {
-    "instance_id": "example_instance_id",
-    "model_patch": "diff --git ..."
-  }
-]
-```
-
-Run the evaluator:
-
-```bash
-python src/evaluation/test_run.py \
-  --pred ./preds.json \
-  --golden ./data/swe-bench-promax.json \
-  --eval ./data/eval.json \
-  --output ./pass_rate.json \
-  --workers 1
-```
-
-For V2, point `--golden` and `--eval` at `data/v2/swe-bench-promax.json` and `data/v2/eval.json`.
-
-Use `--workers` to evaluate multiple instances in parallel. Add `--cleanup` if you want the runner to remove Docker images after evaluation.
-
-Nothing beyond Python 3 and Docker is needed: the runner uses only the standard library, each instance's evaluation script carries its own test patch, and every task image ships the dependency caches its build needs, so evaluation runs with `--network none`. Task images are pulled from Docker Hub on first use, or pass `--local-images-only` to use images you already have.
-
-## 🗂️ Data Structure
-
-Each benchmark record includes the core fields below:
-
-| Field | Description |
-| --- | --- |
-| `instance_id` | Unique identifier for the task. |
-| `repo` | GitHub repository in `owner/name` form. |
-| `language` | Primary programming language for the task. |
-| `problem_statement` | Natural-language issue or task description. |
-| `hints_text` | Optional guidance associated with the task. |
-| `base_commit` | Repository commit before the target fix. |
-| `environment_setup_commit` | Commit used for environment preparation. |
-| `patch` | Reference solution patch. |
-| `test_patch` | Test patch used during evaluation. |
-| `image_name` | Container image name for the task environment. |
-| `working_dir` | Repository path inside the evaluation environment. |
-| `created_at` | Source timestamp as Unix seconds. |
-
-Each `data/eval.json` entry is keyed by the same `instance_id` and contains:
-
-| Field | Description |
-| --- | --- |
-| `instance_id` | Matching benchmark instance identifier. |
-| `eval_script` | Shell script used to run the task-specific evaluation. |
-
-## 🔧 Data Collection
-
-The collection utilities live under `src/pipeline/`. See `src/pipeline/collection/README.md` for the collection workflow and required environment variables.
-
-## 🗺️ Roadmap
-
-- [x] v1 release: 170 instances across 7 languages, built from post-2025 issues.
-- [x] v2 release: 80 instances across 7 languages, built from post-2026 issues.
-- [ ] Continuous updates to keep the benchmark contamination-resistant.
+- **`swe-bench-promax.json`**: `instance_id`, `repo`, `language`, `problem_statement`, `hints_text`, `base_commit`, `environment_setup_commit`, `patch`, `test_patch`, `image_name`, `working_dir`, `created_at`.
+- **`eval.json`**: keyed by `instance_id`, each containing `instance_id` and `eval_script`.
 
 ## 📖 Citation
 
-If you find SWE-Bench-ProMax useful, please cite:
-
 ```bibtex
 @misc{shi2026swe,
-      title={SWE-Bench ProMax: Benchmarking Agents on Large-Scale Multilingual Code Refactoring}, 
+      title={SWE-Bench ProMax: Benchmarking Agents on Large-Scale Multilingual Code Refactoring},
       author={Yuling Shi and Jinghan Xu and Kelin Fu and Wenhao Zeng and Shilin He and Lei Zhang and Yue Liu and Zelin Zhao and Terry Yue Zhuo and Jialun Cao and Siyu Ye and Tianyu Liu and Kai Cai and Shing-Chi Cheung and Xiaodong Gu},
       year={2026},
       eprint={2608.09802},
       archivePrefix={arXiv},
       primaryClass={cs.CL},
-      url={https://arxiv.org/abs/2608.09802}, 
+      url={https://arxiv.org/abs/2608.09802},
 }
 ```
