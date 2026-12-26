@@ -2,7 +2,7 @@
 
 # 🚀 SWE-Bench-ProMax
 
-### A Continuously Updated Benchmark for Large-Scale Multilingual Code Refactoring
+### A Continuously Updated Benchmark for Extreme-Scale Code Refactoring
 
 **[🏆 Leaderboard](https://swe-bench-promax.github.io/)** ·
 **[📝 Blog](https://swe-bench-promax.github.io/#v2/blog)** ·
@@ -23,7 +23,7 @@
 
 ---
 
-**SWE-Bench-ProMax** is a multilingual benchmark for large-scale, cross-file code refactoring accepted to **COLM 2026**. Built from real-world GitHub issues created **after 2025 (V1)** and **after 2026 (V2)**, it minimizes contamination and evaluates agents inside isolated Docker environments (`--network none`).
+**SWE-Bench-ProMax** is a multilingual benchmark for extreme-scale code refactoring accepted to **COLM 2026**. Built from real-world GitHub issues created **after 2025 (V1)** and **after 2026 (V2)**, it minimizes contamination and evaluates agents inside isolated Docker environments (`--network none`).
 
 **V2 (v2.0.1)** contains 80 manually reviewed tasks from post-2026 issues, each modifying at least 10 files (averaging 38.9 files and 2,536 changed lines, vs. 12.4 files and 516 lines in V1). V1 remains fully supported.
 
@@ -43,7 +43,7 @@ Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluati
 ## 📰 News
 
 - **[2026-12]** 🚀 **V2.0.1, Leaderboard & Analysis Blog:** Thank you to the community for the thoughtful feedback! After careful review, we refined a few task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)** and detailed **[analysis blog](https://swe-bench-promax.github.io/#v2/blog)**, and released full multi-model **[trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** for open download and analysis.
-- **[2026-12]** 🎉 **V2 released:** 80 post-2026 large-scale refactoring tasks across 7 languages.
+- **[2026-12]** 🎉 **V2 released:** 80 post-2026 extreme-scale code refactoring tasks across 7 languages.
 - **[2026-07]** 🎉 Accepted to **COLM 2026**.
 - **[Ongoing]** 🚧 Continuously updated for contamination resistance. Collaborations and feedback are welcome via [email](mailto:yuling.shi@sjtu.edu.cn) or GitHub issues.
 
