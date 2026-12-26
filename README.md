@@ -32,14 +32,14 @@
   <img src="assets/promax_v2_pareto_cost.png" alt="SWE-Bench-ProMax V2 (v2.0.1) Cost vs. Score Pareto Frontier" width="100%">
 </p>
 
-Explore interactive rankings, per-language breakdowns, and all **2,160 evaluation trajectories** (available for download and analysis) on the **[Leaderboard](https://swe-bench-promax.github.io/)**.
+Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluation trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** (available for download and analysis) on the **[Leaderboard](https://swe-bench-promax.github.io/)**.
 
 > [!NOTE]
 > **On prompt design:** Every V2 task is manually reviewed to stay close to realistic refactoring requests. We intentionally omit symbols and names that already exist in `base_commit` or follow repository conventions, since spelling out every inferable interface turns prompts into artificial checklists rather than real usage (see [Lies, Damned Lies, and AI Benchmarks](https://hamel.dev/blog/posts/benchmarks/)). In our evaluations, frontier models routinely infer these codebase-grounded names directly from the repository. We also greatly appreciate the community's thoughtful discussions and feedback, which help us keep refining the tasks over time.
 
 ## 📰 News
 
-- **[2026-12]** 🚀 **V2.0.1 & Leaderboard:** Thank you to the community for the thoughtful feedback! After careful review, we refined a few task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)**, and released full multi-model trajectories for open download and analysis.
+- **[2026-12]** 🚀 **V2.0.1 & Leaderboard:** Thank you to the community for the thoughtful feedback! After careful review, we refined a few task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)**, and released full multi-model **[trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** for open download and analysis.
 - **[2026-12]** 🎉 **V2 released:** 80 post-2026 large-scale refactoring tasks across 7 languages.
 - **[2026-07]** 🎉 Accepted to **COLM 2026**.
 - **[Ongoing]** 🚧 Continuously updated for contamination resistance. Collaborations and feedback are welcome via [email](mailto:yuling.shi@sjtu.edu.cn) or GitHub issues.
