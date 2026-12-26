@@ -35,7 +35,7 @@
 Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluation trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** (available for download and analysis) on the **[Leaderboard](https://swe-bench-promax.github.io/)**.
 
 > [!NOTE]
-> **On prompt design:** Every V2 task is manually reviewed to stay close to realistic refactoring requests. We intentionally omit symbols and names that already exist in `base_commit` or follow repository conventions, since spelling out every inferable interface turns prompts into artificial checklists rather than real usage (see [Lies, Damned Lies, and AI Benchmarks](https://hamel.dev/blog/posts/benchmarks/)). In our evaluations, frontier models routinely infer these codebase-grounded names directly from the repository. We also greatly appreciate the community's thoughtful discussions and feedback, which help us keep refining the tasks over time.
+> **On prompt design:** Every V2 task is manually reviewed to stay close to realistic refactoring requests. We intentionally omit symbols and names that already exist in `base_commit` or follow repository conventions, since spelling out every inferable interface turns prompts into artificial checklists rather than real usage (see [Lies, Damned Lies, and AI Benchmarks](https://hamel.dev/blog/posts/benchmarks/)). In our evaluations, frontier models routinely infer these codebase-grounded names directly from the repository; see [Prompt Design Notes](docs/prompt-design.md) for concrete examples. We also greatly appreciate the community's thoughtful discussions and feedback, which help us keep refining the tasks over time.
 
 ## 📰 News
 
