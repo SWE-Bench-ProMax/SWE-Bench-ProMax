@@ -42,7 +42,7 @@ Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluati
 
 ## 📰 News
 
-- **[2026-12]** 🚀 **V2.0.1, Leaderboard & Analysis Blog:** Thank you to the community for the thoughtful feedback! After careful review, we refined a few task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)** and detailed **[analysis blog](https://swe-bench-promax.github.io/#v2/blog)**, and released full multi-model **[trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** for open download and analysis.
+- **[2026-12]** 🚀 **V2.0.1, Leaderboard & Analysis Blog:** Thank you to the community for the thoughtful feedback! After careful review, we made minor clarifications to task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)** and detailed **[analysis blog](https://swe-bench-promax.github.io/#v2/blog)**, and released full multi-model **[trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** for open download and analysis.
 - **[2026-12]** 🎉 **V2 released:** 80 post-2026 extreme-scale code refactoring tasks across 7 languages.
 - **[2026-07]** 🎉 Accepted to **COLM 2026**.
 - **[Ongoing]** 🚧 Continuously updated for contamination resistance. Collaborations and feedback are welcome via [email](mailto:yuling.shi@sjtu.edu.cn) or GitHub issues.
