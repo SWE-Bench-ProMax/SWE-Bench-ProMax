@@ -239,9 +239,29 @@ def analyze_test_output(stdout: str, stderr: str, returncode: int, apply_success
         return False, "NON_ZERO_EXIT"
     return True, "SUCCESS"
 
-def run_single_patch(container_name, image_name, patch_content, eval_script, language="", repo=""):
+def _host_node22_path():
+    """Return host node binary path if Node 22+ is available (needed by memind-43 TS harness)."""
+    import shutil
+    node = shutil.which("node")
+    if not node:
+        return None
+    try:
+        out = subprocess.check_output([node, "-p", "process.versions.node.split('.')[0]"], text=True, timeout=5).strip()
+        if int(out) >= 22:
+            return os.path.realpath(node)
+    except Exception:
+        pass
+    return None
+
+
+def run_single_patch(container_name, image_name, patch_content, eval_script, language="", repo="", audit_script=None, mount_node=False):
     net_flags = _docker_network_flags()
     hostname = _docker_hostname(container_name)
+    extra_mount = ""
+    if mount_node:
+        host_node = _host_node22_path()
+        if host_node:
+            extra_mount = f"-v {shlex.quote(host_node)}:/usr/local/bin/node:ro "
     run_command(
         f"docker run -d --name {container_name} "
         f"--hostname {shlex.quote(hostname)} "
@@ -250,6 +270,7 @@ def run_single_patch(container_name, image_name, patch_content, eval_script, lan
         f"-e {shlex.quote(f'HOSTNAME={hostname}')} "
         f"{net_flags} "
         f"{_docker_resource_flags()} "
+        f"{extra_mount}"
         f"{image_name} tail -f /dev/null"
     )
     
@@ -292,7 +313,79 @@ def run_single_patch(container_name, image_name, patch_content, eval_script, lan
             eval_res.stdout, eval_res.stderr, eval_res.returncode, apply_success,
             language=language, repo=repo,
         )
-        
+
+        audit_passed = None
+        audit_reason = None
+        audit_rc = None
+        audit_stdout = ""
+        audit_stderr = ""
+        if audit_script:
+            if is_passed:
+                infra_failed = False
+                if mount_node:
+                    chk_res, _ = run_command(
+                        f"docker exec -u root {container_name} bash -c "
+                        f"'for d in /usr/local/bin /usr/bin /opt/node/bin; do [ -d \"$d\" ] && PATH=\"$d:$PATH\"; done; "
+                        f"node -p \"process.versions.node.split(\\\".\\\")[0]\"'",
+                        timeout=15,
+                    )
+                    try:
+                        node_major = int((chk_res.stdout or "").strip().splitlines()[-1]) if chk_res.returncode == 0 else 0
+                    except Exception:
+                        node_major = 0
+                    if node_major < 22:
+                        audit_passed = None
+                        audit_reason = "INFRA_ERROR_MISSING_NODE22"
+                        audit_rc = chk_res.returncode
+                        audit_stderr = (
+                            f"Host Node 22+ is required inside container for openmemind__memind-43 "
+                            f"(found major={node_major}; stderr={(chk_res.stderr or '').strip()})"
+                        )
+                        infra_failed = True
+                if not infra_failed:
+                    audit_file = create_temp_file(audit_script, suffix=".sh")
+                    try:
+                        cp_res, cp_to = run_command(
+                            f"docker cp {shlex.quote(audit_file)} {container_name}:/tmp/audit_v21.sh",
+                            timeout=30,
+                        )
+                        if cp_to or cp_res.returncode != 0:
+                            audit_passed = None
+                            audit_reason = "INFRA_ERROR_COPY"
+                            audit_rc = cp_res.returncode
+                            audit_stderr = cp_res.stderr
+                        else:
+                            chmod_res, chmod_to = run_command(
+                                f"docker exec -u root {container_name} chmod a+rx /tmp/audit_v21.sh",
+                                timeout=30,
+                            )
+                            if chmod_to or chmod_res.returncode != 0:
+                                audit_passed = None
+                                audit_reason = "INFRA_ERROR_CHMOD"
+                                audit_rc = chmod_res.returncode
+                                audit_stderr = chmod_res.stderr
+                            else:
+                                audit_cmd = f"docker exec -u root {container_name} bash /tmp/audit_v21.sh"
+                                audit_res, audit_timeout = run_command(audit_cmd, timeout=EVAL_TIMEOUT)
+                                audit_stdout = audit_res.stdout
+                                audit_stderr = audit_res.stderr
+                                audit_rc = audit_res.returncode
+                                if audit_timeout:
+                                    audit_passed = False
+                                    audit_reason = "TIMEOUT_AUDIT"
+                                elif audit_res.returncode == 0:
+                                    audit_passed = True
+                                    audit_reason = "AUDIT_PASS"
+                                else:
+                                    audit_passed = False
+                                    audit_reason = "AUDIT_FAIL"
+                    finally:
+                        if os.path.exists(audit_file):
+                            os.unlink(audit_file)
+            else:
+                audit_passed = False
+                audit_reason = "SKIPPED_ORIG_FAIL"
+
         return {
             "is_passed": is_passed,
             "reason": reason,
@@ -300,13 +393,18 @@ def run_single_patch(container_name, image_name, patch_content, eval_script, lan
             "stderr": eval_res.stderr,
             "returncode": eval_res.returncode,
             "script_exit_code": _extract_omnigril_exit(eval_res.stdout + "\n" + eval_res.stderr),
-            "apply_err": apply_res.stderr if not apply_success else ""
+            "apply_err": apply_res.stderr if not apply_success else "",
+            "audit_passed": audit_passed,
+            "audit_reason": audit_reason,
+            "audit_returncode": audit_rc,
+            "audit_stdout": audit_stdout,
+            "audit_stderr": audit_stderr,
         }, None, False, apply_success
 
     finally:
         subprocess.run(f"docker rm -f {container_name}", shell=True, capture_output=True)
 
-def _run_single_patch_with_retry(role, image_name, patch_content, eval_script, language, repo):
+def _run_single_patch_with_retry(role, image_name, patch_content, eval_script, language, repo, audit_script=None, mount_node=False):
     """Run `run_single_patch` and transparently retry on known transient failures.
 
     `role` is a short prefix used for the container name ("m" / "g"). A fresh
@@ -317,7 +415,7 @@ def _run_single_patch_with_retry(role, image_name, patch_content, eval_script, l
         container_name = f"{role}_{uuid.uuid4().hex[:6]}"
         res, err, timeout_loc, app = run_single_patch(
             container_name, image_name, patch_content, eval_script,
-            language=language, repo=repo,
+            language=language, repo=repo, audit_script=audit_script, mount_node=mount_node,
         )
         last = (res, err, timeout_loc, app)
         if timeout_loc:
@@ -334,8 +432,9 @@ def _run_single_patch_with_retry(role, image_name, patch_content, eval_script, l
 
 def _process_one_instance(job):
     """Process a single instance: pull image, run model/golden patch, return (instance_id, result_dict)."""
-    instance_id, item, eval_script, golden_patch, cleanup, language, repo, image_name = job
+    instance_id, item, eval_script, golden_patch, cleanup, language, repo, image_name, audit_script, audit_dir_enabled = job
     print(f"Processing {instance_id}...")
+    mount_node = bool(audit_script and instance_id == "openmemind__memind-43")
 
     try:
         if _local_images_only_enabled():
@@ -351,12 +450,12 @@ def _process_one_instance(job):
         # Run model patch (with transient-failure retry)
         m_res, m_err, m_timeout_loc, m_app = _run_single_patch_with_retry(
             "m", image_name, item.get('model_patch'), eval_script,
-            language=language, repo=repo,
+            language=language, repo=repo, audit_script=audit_script, mount_node=mount_node,
         )
         # Run golden patch (with transient-failure retry)
         g_res, g_err, g_timeout_loc, g_app = _run_single_patch_with_retry(
             "g", image_name, golden_patch, eval_script,
-            language=language, repo=repo,
+            language=language, repo=repo, audit_script=audit_script, mount_node=mount_node,
         )
 
     finally:
@@ -412,10 +511,60 @@ def _process_one_instance(job):
         "model": model_parsed,
         "golden": golden_parsed,
     }
+    if audit_script is not None:
+        m_aud = m_res.get("audit_passed") if m_res else None
+        g_aud = g_res.get("audit_passed") if g_res else None
+        m_aud_reason = m_res.get("audit_reason") if m_res else None
+        g_aud_reason = g_res.get("audit_reason") if g_res else None
+        m_infra = str(m_aud_reason or "").startswith("INFRA_ERROR")
+        g_infra = str(g_aud_reason or "").startswith("INFRA_ERROR")
+
+        if passed and (g_infra or m_infra):
+            audit_status = "INVALID_INFRA"
+            result["audit_pass"] = None
+            result["final_pass"] = None
+        elif passed and g_aud is not True:
+            audit_status = "INVALID_GOLDEN_AUDIT"
+            result["audit_pass"] = None
+            result["final_pass"] = None
+        elif not passed:
+            audit_status = "SKIPPED_ORIG_FAIL"
+            result["audit_pass"] = False
+            result["final_pass"] = False
+        elif m_aud is True:
+            audit_status = "PASS"
+            result["audit_pass"] = True
+            result["final_pass"] = True
+        else:
+            audit_status = "FAIL_AUDIT"
+            result["audit_pass"] = False
+            result["final_pass"] = False
+
+        result["audit"] = {
+            "audit_applicable": True,
+            "audit_executed": bool(passed),
+            "audit_status": audit_status,
+            "model_audit_passed": m_aud,
+            "model_audit_reason": m_aud_reason,
+            "model_audit_returncode": m_res.get("audit_returncode") if m_res else None,
+            "golden_audit_passed": g_aud,
+            "golden_audit_reason": g_aud_reason,
+            "golden_audit_returncode": g_res.get("audit_returncode") if g_res else None,
+            "model_audit_tail": ((m_res.get("audit_stdout", "") + "\n" + m_res.get("audit_stderr", "")) if m_res else "")[-2000:],
+            "golden_audit_tail": ((g_res.get("audit_stdout", "") + "\n" + g_res.get("audit_stderr", "")) if g_res else "")[-2000:],
+        }
+    elif audit_dir_enabled:
+        result["audit_pass"] = passed
+        result["final_pass"] = passed
+        result["audit"] = {
+            "audit_applicable": False,
+            "audit_executed": False,
+            "audit_status": "NOT_APPLICABLE",
+        }
     return (instance_id, result)
 
 
-def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cleanup=False, local_images_only=False):
+def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cleanup=False, local_images_only=False, audit_dir=None):
     global LOCAL_IMAGES_ONLY
     LOCAL_IMAGES_ONLY = local_images_only
 
@@ -440,7 +589,17 @@ def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cl
     lang_map = {it["instance_id"]: it.get("language", "unknown") or "unknown" for it in golden_entries}
     repo_map = {it["instance_id"]: it.get("repo", "") or "" for it in golden_entries}
 
+    if audit_dir is not None:
+        if not os.path.isdir(audit_dir):
+            raise FileNotFoundError(f"--audit-dir does not exist or is not a directory: {audit_dir}")
+        available_audit_scripts = sorted(f for f in os.listdir(audit_dir) if f.endswith(".sh"))
+        if not available_audit_scripts:
+            raise ValueError(f"--audit-dir contains no .sh audit scripts: {audit_dir}")
+    else:
+        available_audit_scripts = []
+
     jobs = []
+    matched_audit_count = 0
     for item in pred_entries:
         instance_id = item.get("instance_id")
         if instance_id is None:
@@ -453,7 +612,19 @@ def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cl
         language = lang_map.get(instance_id, "")
         repo = repo_map.get(instance_id, "")
         image_name = golden_entry.get("image_name") or f"key4127/refactor-dockerhub:{instance_id}"
-        jobs.append((instance_id, item, eval_script, golden_patch, cleanup, language, repo, image_name))
+        audit_script = None
+        if audit_dir:
+            ap = os.path.join(audit_dir, f"{instance_id}.sh")
+            if os.path.isfile(ap):
+                with open(ap, 'r', encoding='utf-8') as af:
+                    audit_script = af.read()
+                if not audit_script.strip():
+                    raise ValueError(f"Audit script is empty: {ap}")
+                matched_audit_count += 1
+        jobs.append((instance_id, item, eval_script, golden_patch, cleanup, language, repo, image_name, audit_script, bool(audit_dir)))
+
+    if audit_dir is not None:
+        print(f"[audit] Loaded {matched_audit_count} matching audit scripts from {audit_dir} ({len(available_audit_scripts)} .sh files available)")
 
     if workers <= 1:
         results_list = [_process_one_instance(job)[1] for job in jobs]
@@ -512,12 +683,24 @@ def print_pass_rate_summary(results_list, lang_map):
         return
 
     passed = sum(1 for r in golden_success_results if _is_passed(r))
+    has_audit = any("audit_pass" in r for r in results_list)
+    valid_audit_results = [r for r in golden_success_results if r.get("audit_pass") is not None] if has_audit else []
+    invalid_audit_results = [r for r in golden_success_results if r.get("audit_pass") is None] if has_audit else []
+    audit_passed = sum(1 for r in valid_audit_results if r.get("audit_pass") is True) if has_audit else None
+    applied_audit_suites = sum(1 for r in golden_success_results if (r.get("audit") or {}).get("audit_applicable")) if has_audit else 0
     model_passed = sum(
         1 for r in results_list if _normalize_result(_get_model_result(r)) == "success"
     )
 
     print(f"\n{'='*60}")
-    print(f"  Overall: {passed}/{total} passed ({100 * passed / total:.1f}%)")
+    print(f"  Overall (PR tests):         {passed}/{total} passed ({100 * passed / total:.1f}%)")
+    if has_audit:
+        v_tot = len(valid_audit_results)
+        v_pct = (100 * audit_passed / v_tot) if v_tot else 0.0
+        print(f"  Overall (V2.1 audited):     {audit_passed}/{v_tot} passed ({v_pct:.1f}%)")
+        print(f"  Audit suites matched:       {applied_audit_suites}/{total}")
+        if invalid_audit_results:
+            print(f"  WARNING invalid audits:     {len(invalid_audit_results)} (excluded from V2.1 rate; see audit_status)")
     print(f"  Instances:                  {total_instances}")
     print(
         f"  Model success:              {model_passed}/{total_instances} "
@@ -532,17 +715,29 @@ def print_pass_rate_summary(results_list, lang_map):
     lang_stats = {}
     for r in golden_success_results:
         lang = lang_map.get(r["instance_id"], "unknown")
-        stats = lang_stats.setdefault(lang, {"total": 0, "passed": 0})
+        stats = lang_stats.setdefault(lang, {"total": 0, "passed": 0, "audit_total": 0, "audit_passed": 0})
         stats["total"] += 1
         if _is_passed(r):
             stats["passed"] += 1
+        if has_audit and r.get("audit_pass") is not None:
+            stats["audit_total"] += 1
+            if r.get("audit_pass") is True:
+                stats["audit_passed"] += 1
 
-    print(f"  {'Language':<15} {'Passed':>8} {'Total':>8} {'Rate':>8}")
-    print(f"  {'-'*15} {'-'*8} {'-'*8} {'-'*8}")
-    for lang in sorted(lang_stats, key=lambda l: -lang_stats[l]["total"]):
-        s = lang_stats[lang]
-        rate = 100 * s["passed"] / s["total"] if s["total"] else 0
-        print(f"  {lang:<15} {s['passed']:>8} {s['total']:>8} {rate:>7.1f}%")
+    if has_audit:
+        print(f"  {'Language':<15} {'PR Pass':>8} {'V2.1 Pass':>10} {'Total':>8} {'V2.1 Rate':>10}")
+        print(f"  {'-'*15} {'-'*8} {'-'*10} {'-'*8} {'-'*10}")
+        for lang in sorted(lang_stats, key=lambda l: -lang_stats[l]["total"]):
+            s = lang_stats[lang]
+            rate = 100 * s["audit_passed"] / s["audit_total"] if s["audit_total"] else 0
+            print(f"  {lang:<15} {s['passed']:>8} {s['audit_passed']:>10} {s['audit_total']:>8} {rate:>9.1f}%")
+    else:
+        print(f"  {'Language':<15} {'Passed':>8} {'Total':>8} {'Rate':>8}")
+        print(f"  {'-'*15} {'-'*8} {'-'*8} {'-'*8}")
+        for lang in sorted(lang_stats, key=lambda l: -lang_stats[l]["total"]):
+            s = lang_stats[lang]
+            rate = 100 * s["passed"] / s["total"] if s["total"] else 0
+            print(f"  {lang:<15} {s['passed']:>8} {s['total']:>8} {rate:>7.1f}%")
 
     model_reason_counts = {}
     golden_reason_counts = {}
@@ -570,6 +765,7 @@ def main():
     parser.add_argument('--golden', '-g', default='./data/swe-bench-promax.json', help='Golden patches JSON path (default: ./data/swe-bench-promax.json)')
     parser.add_argument('--eval', '-e', default='./data/eval.json', help='Eval scripts JSON path (default: ./data/eval.json)')
     parser.add_argument('--output', '-o', default='./pass_rate.json', help='Output results JSON path (default: ./pass_rate.json)')
+    parser.add_argument('--audit-dir', default=None, help='Optional directory of V2.1 additive audit scripts (e.g. data/v2/audit_tests)')
     parser.add_argument('--workers', '-w', type=int, default=1, help='Number of parallel workers (default: 1)')
     parser.add_argument('--cleanup', action='store_true', help='Remove docker images after evaluation (default: keep)')
     parser.add_argument('--local-images-only', action='store_true', help='Use local images and skip docker pull')
@@ -582,6 +778,7 @@ def main():
         workers=args.workers,
         cleanup=args.cleanup,
         local_images_only=args.local_images_only,
+        audit_dir=args.audit_dir,
     )
 
 

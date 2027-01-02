@@ -8,7 +8,7 @@
 **[📝 Blog](https://swe-bench-promax.github.io/#v2/blog)** ·
 **[📄 Paper](https://arxiv.org/abs/2608.09802)** ·
 **[📊 Dataset](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax)** ·
-**[⚙️ Evaluation](#️-evaluation)** ·
+**[⚙️ Evaluation](#evaluation)** ·
 **[📬 Contact](mailto:yuling.shi@sjtu.edu.cn)**
 
 <br>
@@ -23,17 +23,17 @@
 
 ---
 
-**SWE-Bench-ProMax** is a multilingual benchmark for extreme-scale code refactoring accepted to **COLM 2026**. Built from real-world GitHub issues created **after 2025 (V1)** and **after 2026 (V2)**, it minimizes contamination and evaluates agents inside isolated Docker environments (`--network none`).
+**SWE-Bench-ProMax** is a multilingual benchmark for extreme-scale code refactoring accepted to **COLM 2026**. Built from real-world GitHub issues created **from 2025 onward (V1)** and **in 2026 (V2)**, it minimizes contamination and evaluates agents inside isolated Docker environments (`--network none`).
 
-**V2 (v2.0.1)** contains 80 manually reviewed tasks from post-2026 issues, each modifying at least 10 files (averaging 38.9 files and 2,536 changed lines, vs. 12.4 files and 516 lines in V1). V1 remains fully supported.
+**V2 (v2.1)** contains 80 manually reviewed tasks from 2026 issues, each modifying at least 10 files (averaging 38.9 files and 2,536 changed lines, vs. 12.4 files and 516 lines in V1), plus **36 manually reviewed behavioral and compiler audit suites** (`data/v2/audit_tests/`) added on top of the original repository PR tests. V1 remains fully supported.
 
-## 📈 V2 Results
+## 📈 V2.1 Results
 
 <p align="center">
-  <img src="assets/promax_v2_pareto_cost.png" alt="SWE-Bench-ProMax V2 (v2.0.1) Cost vs. Score Pareto Frontier" width="100%">
+  <img src="assets/promax_v21_audit_chart.png" alt="SWE-Bench-ProMax V2.1 Audited Pass Rate vs. Original PR Tests" width="100%">
 </p>
 
-Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluation trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** (available for download and analysis) on the **[Leaderboard](https://swe-bench-promax.github.io/)**.
+Explore interactive rankings, per-language breakdowns, audit suites, and all **[2,400 evaluation trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** (10 configurations including Tencent Hy4) on the **[Leaderboard](https://swe-bench-promax.github.io/)** and **[V2.1 Audit Blog](https://swe-bench-promax.github.io/#v2/blog/v2-1-audit)**.
 
 **Submit to the leaderboard:** Evaluated a new model with a standard scaffold or built a better refactoring agent/method? Open a [GitHub issue / PR](https://github.com/SWE-Bench-ProMax/SWE-Bench-ProMax/issues) or [email us](mailto:yuling.shi@sjtu.edu.cn) to get listed.
 
@@ -42,8 +42,9 @@ Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluati
 
 ## 📰 News
 
-- **[2026-12]** 🚀 **V2.0.1, Leaderboard & Analysis Blog:** Thank you to the community for the thoughtful feedback! After careful review, we made minor clarifications to task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)** and detailed **[analysis blog](https://swe-bench-promax.github.io/#v2/blog)**, and released full multi-model **[trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** for open download and analysis.
-- **[2026-12]** 🎉 **V2 released:** 80 post-2026 extreme-scale code refactoring tasks across 7 languages.
+- **[2027-01]** 🔍 **V2.1 Audited Release:** We treat SWE-Bench-ProMax as a living, evolving benchmark. After auditing passing patches across 10 configurations (2,400 runs, including Tencent Hy4), we added **36 manually reviewed behavioral and compiler audit suites** (`data/v2/audit_tests/`, 100% reference-patch verified offline), published the **[V2.1 audit blog](https://swe-bench-promax.github.io/#v2/blog/v2-1-audit)** and **[audit explorer](https://swe-bench-promax.github.io/#v2/audit)**, and updated **[trajectories & pass labels](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)**.
+- **[2026-12]** 🚀 **V2.0.1, Leaderboard & Analysis Blog:** Thank you to the community for the thoughtful feedback! After careful review, we made minor clarifications to task descriptions and fixed an evaluation script issue, launched the interactive **[Leaderboard](https://swe-bench-promax.github.io/)** and detailed **[analysis blog](https://swe-bench-promax.github.io/#v2/blog/v2-0-1)**, and released full multi-model **[trajectories](https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax-Trajectories)** for open download and analysis.
+- **[2026-12]** 🎉 **V2 released:** 80 extreme-scale 2026 code refactoring tasks across 7 languages.
 - **[2026-07]** 🎉 Accepted to **COLM 2026**.
 - **[Ongoing]** 🚧 Continuously updated for contamination resistance. Collaborations and feedback are welcome via [email](mailto:yuling.shi@sjtu.edu.cn) or GitHub issues.
 
@@ -51,8 +52,8 @@ Explore interactive rankings, per-language breakdowns, and all **[2,160 evaluati
 
 | Split | Instances | Issues Created | Data Files |
 | --- | ---: | --- | --- |
-| **V1** | 170 | after 2025 | `data/swe-bench-promax.json`, `data/eval.json` |
-| **V2 (v2.0.1)** | 80 | after 2026 | `data/v2/swe-bench-promax.json`, `data/v2/eval.json` |
+| **V1** | 170 | 2025-01 to 2026-01 | `data/swe-bench-promax.json`, `data/eval.json` |
+| **V2 (v2.1)** | 80 | 2026-02 to 2026-08 | `data/v2/swe-bench-promax.json`, `data/v2/eval.json`, `data/v2/audit_tests/` (36 suites) |
 
 | Language | C | C++ | Go | Java | Python | Rust | TypeScript | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -94,20 +95,22 @@ python src/inference/run_mini_swe_agent.py \
 
 Use `--instance-ids ids.txt` for subsets, and `--time-limit`, `--step-limit`, or `--cost-limit` to adjust budgets. Completed instances are automatically skipped on rerun.
 
+<a id="evaluation"></a>
 ## ⚙️ Evaluation
 
-Only Python 3 (stdlib) and Docker are required. Every task image bundles its dependency caches so evaluation runs offline with `--network none`:
+Only Python 3 (stdlib) and Docker are required for all PR tests and 35 of the 36 V2.1 audit suites; 1 suite (`openmemind__memind-43`) runs TypeScript UI utility checks via a Linux host Node.js 22+ binary mounted read-only into the container. Every task image bundles its dependency caches so evaluation runs offline with `--network none`:
 
 ```bash
 python src/evaluation/test_run.py \
   --pred runs/my_model/preds.json \
   --golden data/v2/swe-bench-promax.json \
   --eval data/v2/eval.json \
+  --audit-dir data/v2/audit_tests \
   --output runs/my_model/pass_rate.json \
   --workers 4
 ```
 
-Point `--golden` and `--eval` to `data/swe-bench-promax.json` and `data/eval.json` for V1. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
+Omit `--audit-dir` to run the PR-test baseline only (note: V2.1 also cleans untracked Go `*_test.go` files before Go test runs, accounting for +13 flips vs. historical V2.0.1; see `data/v2/leaderboard_v2.1.json`), or point `--golden` and `--eval` to `data/swe-bench-promax.json` and `data/eval.json` for V1. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
 
 ## 🗂️ Data Schema
 
