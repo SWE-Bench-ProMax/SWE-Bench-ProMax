@@ -64,36 +64,32 @@ Explore interactive rankings, per-language breakdowns, audit suites, and all **[
 
 ## 🚀 Quick Start
 
-```python
-import json
-
-# Use data/swe-bench-promax.json and data/eval.json for V1
-with open("data/v2/swe-bench-promax.json", encoding="utf-8") as f:
-    dataset = json.load(f)
-with open("data/v2/eval.json", encoding="utf-8") as f:
-    eval_scripts = json.load(f)
-
-sample = dataset[0]
-print(len(dataset), sample["instance_id"], len(eval_scripts[sample["instance_id"]]["eval_script"]))
-```
-
-## 🤖 Running an Agent
-
-`src/inference/run_mini_swe_agent.py` runs `mini-swe-agent==2.4.6` against each task container (`--network none`, 12 GB RAM, 4 CPUs, 2-hour wall-clock limit) and exports `preds.json` (`git diff --binary` relative to `base_commit`):
+Both the agent runner and evaluator default to **V2.1** (80 tasks + all 36 audit suites). Run 1 task first to verify your API key and Docker setup:
 
 ```bash
 pip install mini-swe-agent==2.4.6
 export OPENAI_API_KEY=...                        # any litellm-supported provider
 export OPENAI_BASE_URL=https://your-endpoint/v1  # optional for OpenAI-compatible endpoints
 
+# 1. Run 1 task (smoke test)
+python src/inference/run_mini_swe_agent.py --model openai/your-model --limit 1 --output runs/smoke
+
+# 2. Grade it offline in Docker (auto-runs V2.1 audit suites)
+python src/evaluation/test_run.py --pred runs/smoke/preds.json --output runs/smoke/pass_rate.json
+```
+
+## 🤖 Running the Full Benchmark
+
+Remove `--limit 1` to run all 80 V2.1 tasks (`--network none`, 12 GB RAM, 4 CPUs, 2-hour wall-clock limit per task; completed instances are automatically skipped on rerun):
+
+```bash
 python src/inference/run_mini_swe_agent.py \
-  --dataset data/v2/swe-bench-promax.json \
   --model openai/your-model \
   --workers 4 \
   --output runs/my_model
 ```
 
-Use `--instance-ids ids.txt` for subsets, and `--time-limit`, `--step-limit`, or `--cost-limit` to adjust budgets. Completed instances are automatically skipped on rerun.
+Use `--instance-ids ids.txt` for custom subsets, and `--time-limit`, `--step-limit`, or `--cost-limit` to adjust budgets. Official leaderboard entries average 3 independent runs (using separate `--output` folders).
 
 <a id="evaluation"></a>
 ## ⚙️ Evaluation
@@ -103,13 +99,30 @@ Only Python 3 (stdlib) and Docker are required for all PR tests and 35 of the 36
 ```bash
 python src/evaluation/test_run.py \
   --pred runs/my_model/preds.json \
-  --golden data/v2/swe-bench-promax.json \
-  --eval data/v2/eval.json \
   --output runs/my_model/pass_rate.json \
   --workers 4
 ```
 
-When evaluating V2, `test_run.py` automatically detects and runs the sibling `data/v2/audit_tests/` suites by default, reporting both PR-test and V2.1 audited pass rates. Pass `--no-audit` to run the PR-test baseline only (note: V2.1 also cleans untracked Go `*_test.go` files before Go test runs, accounting for +13 flips vs. historical V2.0.1; see `data/v2/leaderboard_v2.1.json`), pass `--audit-dir <dir>` to use a custom audit suite directory, or point `--golden` and `--eval` to `data/swe-bench-promax.json` and `data/eval.json` for V1. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
+`test_run.py` automatically runs the 36 V2.1 audit suites alongside the PR tests and prints `Overall (V2.1 audited)`. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
+
+<details>
+<summary>Advanced &amp; legacy options (V1, PR-test only, custom audit suites, Python loading)</summary>
+
+- **Run V1 (170 tasks):** pass `--version v1` to `run_mini_swe_agent.py` and `test_run.py`.
+- **Skip V2.1 audit suites:** pass `--no-audit` to `test_run.py` to run the PR-test baseline only (note: V2.1 also cleans untracked Go `*_test.go` files before Go test runs; see `data/v2/leaderboard_v2.1.json` for historical V2.0.1 vs. PR-test vs. V2.1 scores).
+- **Custom audit suites:** pass `--audit-dir <dir>` to `test_run.py`.
+- **Load in Python:**
+
+```python
+import json
+with open("data/v2/swe-bench-promax.json", encoding="utf-8") as f:
+    dataset = json.load(f)
+with open("data/v2/eval.json", encoding="utf-8") as f:
+    eval_scripts = json.load(f)
+print(len(dataset), dataset[0]["instance_id"])
+```
+
+</details>
 
 ## 🗂️ Data Schema
 

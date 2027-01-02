@@ -14,9 +14,8 @@ For every instance:
      (`git add -N . && git diff --binary <base>`), whether or not the agent submitted;
   4. append the patch to <output>/preds.json and save the trajectory.
 
-Then grade with the official runner:
-    python src/evaluation/test_run.py --pred <output>/preds.json \
-        --golden data/swe-bench-promax.json --eval data/eval.json --output <output>/pass_rate.json
+Then grade with the official runner (defaults to V2.1 with all 36 audit suites):
+    python src/evaluation/test_run.py --pred <output>/preds.json --output <output>/pass_rate.json
 
 Model access goes through litellm. For an OpenAI-compatible endpoint, set OPENAI_API_KEY and
 OPENAI_BASE_URL (or pass --api-base) and use a model name such as `openai/<model>`.
@@ -24,8 +23,8 @@ OPENAI_BASE_URL (or pass --api-base) and use a model name such as `openai/<model
 Example:
     pip install mini-swe-agent==2.4.6
     export OPENAI_API_KEY=... OPENAI_BASE_URL=https://.../v1
-    python src/inference/run_mini_swe_agent.py --model openai/deepseek-v4.1-flash \
-        --instance-ids ids.txt --workers 4 --output runs/dsv41flash_run1
+    python src/inference/run_mini_swe_agent.py --model openai/your-model --limit 1 --output runs/smoke
+    python src/inference/run_mini_swe_agent.py --model openai/your-model --workers 4 --output runs/my_model
 """
 from __future__ import annotations
 
@@ -53,7 +52,7 @@ COLLECT = "git add -N . && git -c core.filemode=false diff --binary --ignore-sub
 _preds_lock = threading.Lock()
 
 
-def load_instances(dataset: Path, ids_file: Path | None) -> list[dict]:
+def load_instances(dataset: Path, ids_file: Path | None, limit: int | None = None) -> list[dict]:
     data = json.loads(dataset.read_text())
     if ids_file is not None:
         wanted = [l.strip() for l in ids_file.read_text().splitlines() if l.strip() and not l.startswith("#")]
@@ -62,6 +61,10 @@ def load_instances(dataset: Path, ids_file: Path | None) -> list[dict]:
         if missing:
             raise SystemExit(f"unknown instance ids: {missing}")
         data = [by_id[i] for i in wanted]
+    if limit is not None:
+        if limit < 1:
+            raise SystemExit("--limit must be >= 1")
+        data = data[:limit]
     return data
 
 
@@ -143,13 +146,21 @@ def run_instance(inst: dict, args: argparse.Namespace, out: Path) -> dict:
     return rec
 
 
+def resolve_dataset_path(root: Path, version: str, dataset: Path | None) -> Path:
+    if dataset is not None:
+        return dataset
+    return (root / "data" / "v2" / "swe-bench-promax.json") if version == "v2" else (root / "data" / "swe-bench-promax.json")
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True, help="litellm model name, e.g. openai/deepseek-v4.1-flash")
     ap.add_argument("--api-base", default=None, help="OpenAI-compatible base URL (default: OPENAI_BASE_URL)")
-    ap.add_argument("--dataset", type=Path, default=root / "data" / "swe-bench-promax.json")
+    ap.add_argument("--version", choices=["v2", "v1"], default="v2", help="benchmark split to run (default: v2)")
+    ap.add_argument("--dataset", type=Path, default=None, help="custom dataset JSON path (overrides --version)")
     ap.add_argument("--instance-ids", type=Path, default=None, help="file with one instance id per line")
+    ap.add_argument("--limit", type=int, default=None, help="run only the first N instances (useful for quick smoke tests)")
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--time-limit", type=int, default=7200, help="agent wall-clock limit per instance (s)")
@@ -165,8 +176,9 @@ def main() -> None:
     os.environ.setdefault("MSWEA_CONFIGURED", "true")
     os.environ.setdefault("MSWEA_COST_TRACKING", "ignore_errors")
 
+    dataset_path = resolve_dataset_path(root, args.version, args.dataset)
     args.output.mkdir(parents=True, exist_ok=True)
-    instances = load_instances(args.dataset, args.instance_ids)
+    instances = load_instances(dataset_path, args.instance_ids, limit=args.limit)
     preds_path = args.output / "preds.json"
     done = set(json.loads(preds_path.read_text())) if preds_path.exists() and not args.redo else set()
     todo = [x for x in instances if x["instance_id"] not in done]

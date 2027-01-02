@@ -668,7 +668,7 @@ def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cl
         json.dump(results_list, f, indent=2, ensure_ascii=False)
 
     # Print pass rate summary
-    print_pass_rate_summary(results_list, lang_map)
+    print_pass_rate_summary(results_list, lang_map, expected_total=len(golden_lookup))
 
 
 def _get_golden_result(r):
@@ -702,7 +702,7 @@ def _normalize_result(reason: str) -> str:
     return (reason or "").strip().lower()
 
 
-def print_pass_rate_summary(results_list, lang_map):
+def print_pass_rate_summary(results_list, lang_map, expected_total=None):
     total_instances = len(results_list)
     golden_success_results = [
         r for r in results_list
@@ -732,7 +732,8 @@ def print_pass_rate_summary(results_list, lang_map):
         print(f"  Audit suites matched:       {applied_audit_suites}/{total}")
         if invalid_audit_results:
             print(f"  WARNING invalid audits:     {len(invalid_audit_results)} (excluded from V2.1 rate; see audit_status)")
-    print(f"  Instances:                  {total_instances}")
+    inst_label = f"{total_instances}/{expected_total}" if expected_total is not None else f"{total_instances}"
+    print(f"  Instances:                  {inst_label}")
     print(
         f"  Model success:              {model_passed}/{total_instances} "
         f"({100 * model_passed / total_instances:.1f}%)"
@@ -790,11 +791,23 @@ def print_pass_rate_summary(results_list, lang_map):
     print(f"{'='*60}")
 
 
+def _resolve_split_paths(version, golden_path, eval_path):
+    """Resolve default golden/eval paths for v2 (default) or v1."""
+    if version == "v1":
+        default_golden = "./data/swe-bench-promax.json"
+        default_eval = "./data/eval.json"
+    else:
+        default_golden = "./data/v2/swe-bench-promax.json"
+        default_eval = "./data/v2/eval.json"
+    return golden_path or default_golden, eval_path or default_eval
+
+
 def main():
     parser = argparse.ArgumentParser(description='Evaluate model patches against golden patches and report pass rate')
     parser.add_argument('--pred', '-p', default='./preds.json', help='Predictions JSON path (default: ./preds.json)')
-    parser.add_argument('--golden', '-g', default='./data/swe-bench-promax.json', help='Golden patches JSON path (default: ./data/swe-bench-promax.json)')
-    parser.add_argument('--eval', '-e', default='./data/eval.json', help='Eval scripts JSON path (default: ./data/eval.json)')
+    parser.add_argument('--version', choices=['v2', 'v1'], default='v2', help='Benchmark split (default: v2, which auto-runs V2.1 audit suites)')
+    parser.add_argument('--golden', '-g', default=None, help='Golden patches JSON path (overrides --version)')
+    parser.add_argument('--eval', '-e', default=None, help='Eval scripts JSON path (overrides --version)')
     parser.add_argument('--output', '-o', default='./pass_rate.json', help='Output results JSON path (default: ./pass_rate.json)')
     parser.add_argument('--audit-dir', default=None, help='Optional directory of V2.1 additive audit scripts (default: auto-detect sibling audit_tests/ next to --eval unless --no-audit is set)')
     parser.add_argument('--no-audit', action='store_true', help='Disable automatic V2.1 audit suites and run PR tests only')
@@ -802,10 +815,11 @@ def main():
     parser.add_argument('--cleanup', action='store_true', help='Remove docker images after evaluation (default: keep)')
     parser.add_argument('--local-images-only', action='store_true', help='Use local images and skip docker pull')
     args = parser.parse_args()
+    golden_path, eval_path = _resolve_split_paths(args.version, args.golden, args.eval)
     stat_pass_rate(
         args.pred,
-        args.golden,
-        args.eval,
+        golden_path,
+        eval_path,
         args.output,
         workers=args.workers,
         cleanup=args.cleanup,

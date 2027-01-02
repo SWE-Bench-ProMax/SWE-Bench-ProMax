@@ -3,7 +3,7 @@
 ## Layout
 
 - `data/swe-bench-promax.json`, `data/eval.json`: V1 dataset (170 tasks) and evaluation scripts.
-- `data/v2/swe-bench-promax.json`, `data/v2/eval.json`: V2 (V2.0.1) dataset (80 tasks) and evaluation scripts.
+- `data/v2/swe-bench-promax.json`, `data/v2/eval.json`, `data/v2/audit_tests/`: V2.1 dataset (80 tasks), evaluation scripts, and 36 behavioral/compiler audit suites (default in `run_mini_swe_agent.py` and `test_run.py`).
 - `src/inference/run_mini_swe_agent.py`: Standard `mini-swe-agent` runner.
 - `src/evaluation/test_run.py`: Docker-based offline evaluation harness (`--network none`).
 - `docs/prompt-design.md`: Notes and concrete examples on task prompt design.
