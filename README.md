@@ -105,12 +105,11 @@ python src/evaluation/test_run.py \
   --pred runs/my_model/preds.json \
   --golden data/v2/swe-bench-promax.json \
   --eval data/v2/eval.json \
-  --audit-dir data/v2/audit_tests \
   --output runs/my_model/pass_rate.json \
   --workers 4
 ```
 
-Omit `--audit-dir` to run the PR-test baseline only (note: V2.1 also cleans untracked Go `*_test.go` files before Go test runs, accounting for +13 flips vs. historical V2.0.1; see `data/v2/leaderboard_v2.1.json`), or point `--golden` and `--eval` to `data/swe-bench-promax.json` and `data/eval.json` for V1. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
+When evaluating V2, `test_run.py` automatically detects and runs the sibling `data/v2/audit_tests/` suites by default, reporting both PR-test and V2.1 audited pass rates. Pass `--no-audit` to run the PR-test baseline only (note: V2.1 also cleans untracked Go `*_test.go` files before Go test runs, accounting for +13 flips vs. historical V2.0.1; see `data/v2/leaderboard_v2.1.json`), pass `--audit-dir <dir>` to use a custom audit suite directory, or point `--golden` and `--eval` to `data/swe-bench-promax.json` and `data/eval.json` for V1. Predictions can be a JSON list (`[{"instance_id": "...", "model_patch": "..."}]`) or dict keyed by `instance_id`. Add `--cleanup` to remove images after grading or `--local-images-only` to use pre-pulled images.
 
 ## 🗂️ Data Schema
 

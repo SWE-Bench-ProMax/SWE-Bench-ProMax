@@ -564,7 +564,41 @@ def _process_one_instance(job):
     return (instance_id, result)
 
 
-def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cleanup=False, local_images_only=False, audit_dir=None):
+def _resolve_audit_dir(eval_path, audit_dir=None, no_audit=False):
+    """Resolve the audit script directory.
+
+    - If `no_audit` and `audit_dir` are both set, fail fast.
+    - If `audit_dir` is explicitly provided, validate it fail-closed.
+    - If neither is provided, auto-detect a sibling `audit_tests/` directory
+      next to `eval_path` (so V2 evaluations run the V2.1 suites by default,
+      while V1 evaluations without a sibling `audit_tests/` run PR tests only).
+    """
+    if no_audit and audit_dir is not None:
+        raise ValueError("Cannot combine --no-audit with --audit-dir")
+    if no_audit:
+        return None, [], False
+
+    auto_detected = False
+    if audit_dir is None:
+        sibling = os.path.join(os.path.dirname(os.path.abspath(eval_path)), "audit_tests")
+        if os.path.isdir(sibling):
+            scripts = sorted(f for f in os.listdir(sibling) if f.endswith(".sh"))
+            if scripts:
+                audit_dir = sibling
+                auto_detected = True
+
+    if audit_dir is not None:
+        if not os.path.isdir(audit_dir):
+            raise FileNotFoundError(f"--audit-dir does not exist or is not a directory: {audit_dir}")
+        available_audit_scripts = sorted(f for f in os.listdir(audit_dir) if f.endswith(".sh"))
+        if not available_audit_scripts:
+            raise ValueError(f"--audit-dir contains no .sh audit scripts: {audit_dir}")
+        return audit_dir, available_audit_scripts, auto_detected
+
+    return None, [], False
+
+
+def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cleanup=False, local_images_only=False, audit_dir=None, no_audit=False):
     global LOCAL_IMAGES_ONLY
     LOCAL_IMAGES_ONLY = local_images_only
 
@@ -589,14 +623,11 @@ def stat_pass_rate(pred_path, golden_path, eval_path, output_path, workers=1, cl
     lang_map = {it["instance_id"]: it.get("language", "unknown") or "unknown" for it in golden_entries}
     repo_map = {it["instance_id"]: it.get("repo", "") or "" for it in golden_entries}
 
-    if audit_dir is not None:
-        if not os.path.isdir(audit_dir):
-            raise FileNotFoundError(f"--audit-dir does not exist or is not a directory: {audit_dir}")
-        available_audit_scripts = sorted(f for f in os.listdir(audit_dir) if f.endswith(".sh"))
-        if not available_audit_scripts:
-            raise ValueError(f"--audit-dir contains no .sh audit scripts: {audit_dir}")
-    else:
-        available_audit_scripts = []
+    audit_dir, available_audit_scripts, auto_detected = _resolve_audit_dir(
+        eval_path, audit_dir=audit_dir, no_audit=no_audit
+    )
+    if auto_detected:
+        print(f"[audit] Auto-detected audit directory next to --eval: {audit_dir} (pass --no-audit to run PR tests only)")
 
     jobs = []
     matched_audit_count = 0
@@ -765,7 +796,8 @@ def main():
     parser.add_argument('--golden', '-g', default='./data/swe-bench-promax.json', help='Golden patches JSON path (default: ./data/swe-bench-promax.json)')
     parser.add_argument('--eval', '-e', default='./data/eval.json', help='Eval scripts JSON path (default: ./data/eval.json)')
     parser.add_argument('--output', '-o', default='./pass_rate.json', help='Output results JSON path (default: ./pass_rate.json)')
-    parser.add_argument('--audit-dir', default=None, help='Optional directory of V2.1 additive audit scripts (e.g. data/v2/audit_tests)')
+    parser.add_argument('--audit-dir', default=None, help='Optional directory of V2.1 additive audit scripts (default: auto-detect sibling audit_tests/ next to --eval unless --no-audit is set)')
+    parser.add_argument('--no-audit', action='store_true', help='Disable automatic V2.1 audit suites and run PR tests only')
     parser.add_argument('--workers', '-w', type=int, default=1, help='Number of parallel workers (default: 1)')
     parser.add_argument('--cleanup', action='store_true', help='Remove docker images after evaluation (default: keep)')
     parser.add_argument('--local-images-only', action='store_true', help='Use local images and skip docker pull')
@@ -779,6 +811,7 @@ def main():
         cleanup=args.cleanup,
         local_images_only=args.local_images_only,
         audit_dir=args.audit_dir,
+        no_audit=args.no_audit,
     )
 
 
